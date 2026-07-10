@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bridging Divides — Multilingual Online Polarization Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,450;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+/* ============================================================
+   Bridging Divides — token system
+   Signal & Static: a broadcast metaphor for cross-lingual polarization.
+   ============================================================ */
+:root{
+  --ink:        #16232A;   /* deep teal-navy background */
+  --ink-soft:   #1F323B;   /* raised panel on dark */
+  --ink-line:   #33474F;   /* hairline on dark */
+  --paper:      #EDE6D6;   /* warm paper */
+  --paper-dim:  #E2D8C2;   /* paper panel */
+  --paper-line: #CFC3A8;   /* hairline on paper */
+  --coral:      #E4572E;   /* polarized / alert signal */
+  --coral-dim:  #C74A24;
+  --teal:       #4FB0A5;   /* calm / not-polarized signal */
+  --gold:       #D9A441;   /* accent / eyebrow */
+  --text-dark:  #16232A;
+  --text-light: #F4EFE3;
+  --text-muted: #8B9AA0;
+  --text-muted-dark: #6B6154;
+
+  --font-display: 'Fraunces', serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html{ scroll-behavior:smooth; }
+body{
+  font-family: var(--font-body);
+  background: var(--paper);
+  color: var(--text-dark);
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{ font-family:var(--font-display); font-weight:600; line-height:1.08; }
+code{ font-family:var(--font-mono); font-size:0.88em; background:rgba(0,0,0,.06); padding:.1em .4em; border-radius:3px; }
+a{ color:inherit; }
+ul,ol{ list-style:none; }
+img{ max-width:100%; display:block; }
+
+.grain{
+  position:fixed; inset:0; pointer-events:none; z-index:999; opacity:.035; mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce){
+  html{ scroll-behavior:auto; }
+  *{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+}
+
+/* ---------- nav ---------- */
+.nav{
+  position:sticky; top:0; z-index:100;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 40px;
+  background:rgba(237,230,214,.86);
+  backdrop-filter: blur(10px);
+  border-bottom:1px solid var(--paper-line);
+}
+.nav__mark{ font-family:var(--font-mono); font-weight:600; letter-spacing:.06em; font-size:14px; }
+.nav__mark span{ color:var(--coral); margin:0 2px; }
+.nav__links{ display:flex; gap:28px; }
+.nav__links a{
+  text-decoration:none; font-size:14px; font-weight:500; color:var(--text-dark);
+  position:relative; padding-bottom:3px;
+}
+.nav__links a::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--coral);
+  transform:scaleX(0); transform-origin:left; transition:transform .25s ease;
+}
+.nav__links a:hover::after{ transform:scaleX(1); }
+a:focus-visible, button:focus-visible{ outline:2px solid var(--coral); outline-offset:3px; }
+
+/* ---------- hero ---------- */
+.hero{
+  background: var(--ink);
+  color: var(--text-light);
+  padding:120px 40px 0;
+  overflow:hidden;
+}
+.hero__inner{ max-width:880px; margin:0 auto; text-align:left; }
+.eyebrow{
+  font-family:var(--font-mono); font-size:12.5px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--gold); margin-bottom:22px; display:block;
+}
+.eyebrow--light{ color:var(--gold); }
+.eyebrow--dark{ color:var(--coral-dim); }
+
+.hero__title{
+  font-size:clamp(64px,11vw,132px);
+  letter-spacing:-.02em;
+  color:var(--text-light);
+}
+.hero__sub{
+  max-width:560px; margin-top:26px; font-size:19px; color:#C9D3D6; font-weight:400;
+}
+.hero__cta{ display:flex; gap:16px; margin-top:40px; flex-wrap:wrap; }
+
+.btn{
+  font-family:var(--font-body); font-weight:600; font-size:14.5px;
+  padding:14px 26px; border-radius:2px; border:1px solid transparent;
+  cursor:pointer; text-decoration:none; display:inline-block; transition:all .18s ease;
+}
+.btn--solid{ background:var(--coral); color:#fff; }
+.btn--solid:hover{ background:var(--coral-dim); transform:translateY(-1px); }
+.btn--ghost{ background:transparent; border-color:currentColor; color:inherit; }
+.btn--ghost:hover{ background:rgba(255,255,255,.08); }
+.section--paper .btn--ghost:hover{ background:rgba(0,0,0,.05); }
+
+.hero__meta{
+  display:flex; gap:48px; margin-top:64px; padding-top:28px; border-top:1px solid var(--ink-line);
+  flex-wrap:wrap;
+}
+.hero__meta div{ display:flex; flex-direction:column; font-family:var(--font-mono); font-size:15px; }
+.hero__meta span{ font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:var(--text-muted); margin-bottom:6px; }
+
+/* ticker */
+.ticker{
+  margin-top:70px; border-top:1px solid var(--ink-line);
+  overflow:hidden; white-space:nowrap; position:relative;
+}
+.ticker::before, .ticker::after{
+  content:""; position:absolute; top:0; bottom:0; width:80px; z-index:2; pointer-events:none;
+}
+.ticker::before{ left:0; background:linear-gradient(90deg, var(--ink), transparent); }
+.ticker::after{ right:0; background:linear-gradient(270deg, var(--ink), transparent); }
+.ticker__track{
+  display:inline-flex; gap:0; animation: scroll-left 55s linear infinite;
+  padding:20px 0;
+}
+@keyframes scroll-left{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+.tick{
+  display:inline-flex; align-items:center; gap:12px; padding:0 34px; border-right:1px solid var(--ink-line);
+  font-family:var(--font-mono); font-size:14.5px; color:#DCE4E6;
+}
+.tick__dot{ width:8px; height:8px; border-radius:50%; flex:none; }
+.tick__dot--pos{ background:var(--coral); box-shadow:0 0 8px rgba(228,87,46,.6); }
+.tick__dot--neg{ background:var(--teal); box-shadow:0 0 8px rgba(79,176,165,.5); }
+.tick__lang{ color:var(--text-muted); text-transform:uppercase; font-size:11px; }
+
+/* ---------- generic section ---------- */
+.section{ padding:120px 40px; max-width:1120px; margin:0 auto; }
+.section--paper{ background:var(--paper); }
+.section--ink{ background:var(--ink); color:var(--text-light); max-width:none; }
+.section--ink .section__head, .section--ink .dataset__grid, .section--ink .langs, .section--ink .dataset__note, .section--ink .apps{
+  max-width:1120px; margin-left:auto; margin-right:auto;
+}
+.section--ink{ padding:120px 40px; }
+
+.section__head{ max-width:640px; margin-bottom:64px; }
+.section__head h2{ font-size:clamp(30px,4vw,44px); margin-top:6px; }
+.section__head--light h2{ color:var(--text-light); }
+.section__note{ margin-top:16px; color:var(--text-muted-dark); font-size:15px; max-width:640px; }
+
+/* ---------- about ---------- */
+.about__grid{ display:grid; grid-template-columns:1fr 1fr; gap:56px; max-width:1120px; margin:0 auto; }
+.lede{ font-size:21px; font-weight:400; color:var(--text-dark); }
+.about__grid p:not(.lede){ font-size:16px; color:#3B4A44; }
+.about__grid strong{ color:var(--coral-dim); }
+@media(max-width:800px){ .about__grid{ grid-template-columns:1fr; } }
+
+/* ---------- pipeline ---------- */
+.pipeline{
+  display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--paper-line);
+  border:1px solid var(--paper-line);
+}
+.pipeline__step{
+  background:var(--paper); padding:32px 24px; display:flex; flex-direction:column; gap:10px;
+}
+.pipeline__num{ font-family:var(--font-mono); color:var(--coral); font-size:13px; letter-spacing:.08em; }
+.pipeline__step h3{ font-size:19px; }
+.pipeline__step p{ font-size:14px; color:#4A5651; }
+@media(max-width:900px){ .pipeline{ grid-template-columns:1fr 1fr; } }
+@media(max-width:560px){ .pipeline{ grid-template-columns:1fr; } }
+
+/* ---------- dataset ---------- */
+.dataset__grid{
+  display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--ink-line);
+  border:1px solid var(--ink-line); margin-bottom:56px;
+}
+.dataset__stat{ background:var(--ink-soft); padding:34px 22px; display:flex; flex-direction:column; gap:8px; }
+.stat__num{ font-family:var(--font-display); font-size:40px; color:var(--gold); }
+.stat__label{ font-family:var(--font-mono); font-size:12.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; }
+@media(max-width:800px){ .dataset__grid{ grid-template-columns:1fr 1fr; } }
+
+.langs{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:26px; }
+.lang-chip{
+  font-family:var(--font-mono); font-size:12.5px; padding:8px 14px; border:1px solid var(--ink-line);
+  border-radius:999px; color:#DCE4E6; letter-spacing:.02em;
+}
+.dataset__note{ color:var(--text-muted); font-size:14px; }
+.dataset__note code{ background:rgba(255,255,255,.08); color:#EDE6D6; }
+
+.dataset__dist{ margin-top:56px; padding-top:40px; border-top:1px solid var(--ink-line); }
+.dataset__dist h3{ font-size:19px; color:var(--text-light); margin-bottom:10px; }
+.dataset__dist h3 span{ font-family:var(--font-mono); font-size:12px; font-weight:400; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-left:8px; }
+.dataset__distnote{ font-size:14px; color:#B7C4C7; max-width:640px; margin-bottom:26px; }
+.dataset__distnote code{ background:rgba(255,255,255,.08); color:#EDE6D6; }
+
+/* ---------- limitations ---------- */
+.limits{ display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--paper-line); border:1px solid var(--paper-line); }
+.limits__item{ background:var(--paper); padding:28px; display:flex; flex-direction:column; gap:12px; border-left:3px solid var(--coral); }
+.limits__tag{
+  font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--coral-dim); font-weight:600;
+}
+.limits__item p{ font-size:14.5px; color:#4A5651; }
+.limits__item code{ background:rgba(0,0,0,.06); }
+@media(max-width:700px){ .limits{ grid-template-columns:1fr; } }
+
+/* ---------- results ---------- */
+.results__row{ display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--paper-line); border:1px solid var(--paper-line); margin-bottom:60px; }
+.results__card{ background:var(--paper); padding:36px; }
+.results__card h3{ font-size:20px; margin-bottom:6px; }
+.results__caption{ font-family:var(--font-mono); font-size:12.5px; color:var(--text-muted-dark); margin-bottom:24px; }
+.results__figs{ display:flex; gap:28px; margin-top:26px; padding-top:20px; border-top:1px solid var(--paper-line); flex-wrap:wrap; }
+.results__figs div{ display:flex; flex-direction:column; font-size:12px; color:var(--text-muted-dark); font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.05em; }
+.results__figs span{ font-family:var(--font-display); font-size:24px; color:var(--coral-dim); text-transform:none; letter-spacing:0; }
+@media(max-width:800px){ .results__row{ grid-template-columns:1fr; } }
+
+.observations{ display:grid; grid-template-columns:repeat(3,1fr); gap:32px; }
+.observations__item h4{ font-size:16px; margin-bottom:8px; color:var(--coral-dim); }
+.observations__item p{ font-size:14.5px; color:#4A5651; }
+@media(max-width:800px){ .observations{ grid-template-columns:1fr; } }
+
+/* ---------- demo ---------- */
+/* ---------- demo ---------- */
+.demo__disclaimer{
+  display:flex; flex-direction:column; gap:10px; max-width:760px;
+  background:var(--paper-dim); border:1px solid var(--coral); border-left:4px solid var(--coral);
+  padding:20px 24px; margin-bottom:36px; border-radius:2px;
+}
+.demo__disclaimer-tag{
+  font-family:var(--font-mono); font-size:12px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.07em; color:var(--coral-dim);
+}
+.demo__disclaimer p{ font-size:14.5px; color:#3B4A44; }
+.demo__disclaimer em{ font-style:normal; color:var(--coral-dim); font-weight:600; }
+
+.demo{ max-width:760px; }
+.demo__input{
+  width:100%; font-family:var(--font-body); font-size:16px; padding:20px;
+  border:1px solid var(--paper-line); background:#fff; color:var(--text-dark);
+  border-radius:3px; resize:vertical; line-height:1.5;
+}
+.demo__input:focus-visible{ outline:2px solid var(--coral); outline-offset:2px; }
+.demo__actions{ display:flex; gap:14px; margin-top:18px; }
+.demo__output{ margin-top:36px; }
+.demo__placeholder{ font-family:var(--font-mono); font-size:14px; color:var(--text-muted-dark); }
+
+.verdict{
+  border:1px solid var(--paper-line); background:var(--paper-dim); padding:28px; border-radius:3px;
+  animation: rise .35s ease;
+}
+@keyframes rise{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+.verdict__head{ display:flex; align-items:center; gap:14px; margin-bottom:18px; }
+.verdict__badge{
+  font-family:var(--font-mono); font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  padding:6px 12px; border-radius:999px; color:#fff;
+}
+.verdict__badge--pos{ background:var(--coral); }
+.verdict__badge--neg{ background:var(--teal); }
+.verdict__prob{ font-family:var(--font-mono); font-size:14px; color:var(--text-muted-dark); }
+
+.meter{ height:8px; border-radius:999px; background:var(--paper-line); overflow:hidden; margin-bottom:22px; }
+.meter__fill{ height:100%; border-radius:999px; background:var(--coral); transition:width .5s ease; }
+
+.demo__types{ display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+.type-chip{
+  font-family:var(--font-mono); font-size:12px; padding:7px 13px; border-radius:999px; border:1px solid var(--paper-line);
+  color:var(--text-muted-dark); background:#fff;
+}
+.type-chip--on{ background:var(--ink); color:var(--text-light); border-color:var(--ink); }
+.demo__stagelabel{ font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-muted-dark); margin-bottom:10px; }
+
+/* ---------- applications ---------- */
+.apps{ display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--ink-line); border:1px solid var(--ink-line); }
+.apps__item{ background:var(--ink-soft); padding:30px 22px; }
+.apps__item h4{ font-size:17px; margin-bottom:10px; color:var(--gold); }
+.apps__item p{ font-size:14px; color:#B7C4C7; }
+@media(max-width:900px){ .apps{ grid-template-columns:1fr 1fr; } }
+@media(max-width:560px){ .apps{ grid-template-columns:1fr; } }
+
+/* ---------- footer ---------- */
+.footer{ padding-bottom:80px; }
+.section__note--lede{ font-size:18px; color:#3B4A44; margin-top:20px; max-width:640px; }
+
+.outcomes{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--paper-line);
+  border:1px solid var(--paper-line); margin-bottom:44px;
+}
+.outcomes__item{ background:var(--paper); padding:28px 24px; display:flex; flex-direction:column; gap:8px; }
+.outcomes__num{ font-family:var(--font-mono); color:var(--coral-dim); font-size:13px; letter-spacing:.08em; }
+.outcomes__item h4{ font-family:var(--font-display); font-size:17px; font-weight:600; }
+.outcomes__item p{ font-size:14px; color:#4A5651; }
+@media(max-width:900px){ .outcomes{ grid-template-columns:1fr 1fr; } }
+@media(max-width:560px){ .outcomes{ grid-template-columns:1fr; } }
+
+.footer__text{ max-width:680px; font-size:16px; color:#3B4A44; margin-bottom:16px; }
+.footer__foot{ font-family:var(--font-mono); font-size:12px; color:var(--text-muted-dark); }
+
+@media(max-width:640px){
+  .nav{ padding:16px 20px; }
+  .nav__links{ display:none; }
+  .hero{ padding:80px 20px 0; }
+  .section{ padding:80px 20px; }
+  .section--ink{ padding:80px 20px; }
+}
+
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+
+<!-- ============ NAV ============ -->
+<nav class="nav">
+  <div class="nav__mark">BD</div>
+  <div class="nav__links">
+    <a href="#pipeline">Pipeline</a>
+    <a href="#dataset">Dataset</a>
+    <a href="#results">Results</a>
+    <a href="#limitations">Limitations</a>
+    <a href="#demo">Demo</a>
+    <a href="#applications">Applications</a>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="hero__inner">
+    <p class="eyebrow">Multilingual NLP · Content Moderation Research</p>
+    <h1 class="hero__title">Bridging<br>Divides</h1>
+    <p class="hero__sub">A multilingual machine‑learning framework that listens across
+      22&nbsp;languages to detect where online discourse turns polarized — and why.</p>
+
+    <div class="hero__cta">
+      <a href="#results" class="btn btn--solid">See the results</a>
+      <a href="#demo" class="btn btn--ghost">Try the demo</a>
+    </div>
+
+    <div class="hero__meta">
+      <div><span>Dataset</span>338 annotated posts</div>
+      <div><span>Languages</span>22</div>
+      <div><span>Subtasks</span>Detection + type classification</div>
+    </div>
+  </div>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker__track" id="tickerTrack"></div>
+  </div>
+</header>
+
+<!-- ============ ABSTRACT ============ -->
+<section class="section section--paper" id="about">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Abstract</p>
+    <h2>When conversation hardens into conflict</h2>
+  </div>
+  <div class="about__grid">
+    <p class="lede">Online spaces have become the default stage for public debate — and
+      that same openness accelerates hostile division between political, ideological,
+      cultural, and identity groups. Left unchecked, polarized discourse feeds
+      misinformation, hate speech, and the erosion of civic dialogue.</p>
+    <p>This project builds a two‑stage detection pipeline: first deciding
+      <strong>whether</strong> a piece of text is polarizing, then — for the text that is —
+      classifying <strong>what kind</strong> of polarization it carries: political,
+      religious, racial/ethnic, gender/sexual, or other. Every sentence is converted into
+      a dense sentence‑level representation by a transformer encoder before a calibrated
+      classifier makes the call, so the system reasons in meaning rather than in matched
+      keywords.</p>
+  </div>
+</section>
+
+<!-- ============ PIPELINE ============ -->
+<section class="section" id="pipeline">
+  <div class="section__head">
+    <p class="eyebrow">The pipeline</p>
+    <h2>Text in, verdict out — five stages</h2>
+  </div>
+
+  <ol class="pipeline">
+    <li class="pipeline__step">
+      <span class="pipeline__num">01</span>
+      <h3>Load &amp; validate</h3>
+      <p>Trial_Data.csv is read and checked for the required columns —
+        <code>text</code>, <code>polarization</code>, and the five type labels — before
+        anything is trained.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">02</span>
+      <h3>Encode with a transformer</h3>
+      <p>Each sentence passes through a sentence-transformer encoder
+        (XLM‑RoBERTa‑base or MiniLM‑L6‑v2, depending on the run). The implementation
+        <strong>mean‑pools token embeddings</strong> into one sentence vector — 768‑d
+        for XLM‑R‑base, 384‑d for MiniLM — rather than extracting a discrete
+        <code>[CLS]</code> token as an earlier draft of the write‑up described.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">03</span>
+      <h3>Classify</h3>
+      <p>Subtask&nbsp;1 fits a Logistic Regression head directly on the embeddings.
+        Subtask&nbsp;2 standardizes the embedding space first, then trains a
+        One‑vs‑Rest Logistic Regression bank — one binary classifier per polarization
+        type — for true multi‑label output.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">04</span>
+      <h3>Calibrate thresholds</h3>
+      <p>Rather than a flat 0.5 cutoff, precision–recall curves are swept per label to
+        find a threshold balancing recall against false alarms — 0.63 for Subtask&nbsp;1
+        in the reported run. This value shifted across tuning iterations; see
+        <a href="#limitations">limitations</a> below.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">05</span>
+      <h3>Correct &amp; serve</h3>
+      <p>Models, scaler, and thresholds are pickled. At inference, rule‑based
+        corrections resolve label conflicts (e.g. gender/sexual suppressing spurious
+        "political" or "other" flags) before the final labels ship.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ DATASET ============ -->
+<section class="section section--ink" id="dataset">
+  <div class="section__head section__head--light">
+    <p class="eyebrow eyebrow--light">The dataset</p>
+    <h2>One conversation, 22&nbsp;languages</h2>
+  </div>
+
+  <div class="dataset__grid">
+    <div class="dataset__stat">
+      <span class="stat__num">338</span>
+      <span class="stat__label">annotated social posts</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">22</span>
+      <span class="stat__label">languages &amp; scripts covered</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">5</span>
+      <span class="stat__label">polarization types tracked</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">384 / 768‑d</span>
+      <span class="stat__label">mean‑pooled embedding (MiniLM / XLM‑R)</span>
+    </div>
+  </div>
+
+  <div class="langs" id="langChips"></div>
+  <p class="dataset__note">Labels: <code>0</code> = not polarizing, <code>1</code> = polarizing,
+    plus binary flags for <code>political</code>, <code>religious</code>,
+    <code>racial/ethnic</code>, <code>gender/sexual</code>, and <code>other</code>.</p>
+
+  <div class="dataset__dist">
+    <h3>Label distribution <span>(held‑out test split)</span></h3>
+    <p class="dataset__distnote">The type labels are heavily imbalanced — <code>other</code>
+      has only 3 positive examples in the entire test split, which is the main reason its
+      precision score is unstable. Worth reading alongside the results below rather than
+      the accuracy figures alone.</p>
+    <canvas id="chartLabelDist" height="140"></canvas>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="section section--paper" id="results">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Experimental results</p>
+    <h2>Where the model is confident — and where it isn't</h2>
+  </div>
+
+  <div class="results__row">
+    <div class="results__card">
+      <h3>Subtask 1 — Polarization detection</h3>
+      <p class="results__caption">Binary classifier, held‑out test split (n = 68)</p>
+      <canvas id="chartSubtask1" height="220"></canvas>
+      <div class="results__figs">
+        <div><span>0.7353</span>Accuracy</div>
+        <div><span>0.7353</span>Macro F1</div>
+        <div><span>0.63</span>Tuned threshold</div>
+      </div>
+    </div>
+
+    <div class="results__card">
+      <h3>Subtask 2 — Polarization type</h3>
+      <p class="results__caption">One‑vs‑Rest multi‑label classifier (n = 52)</p>
+      <canvas id="chartSubtask2" height="220"></canvas>
+      <div class="results__figs">
+        <div><span>0.3288</span>Macro F1</div>
+        <div><span>0.3474</span>Micro F1</div>
+        <div><span>5</span>Label classes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="observations">
+    <div class="observations__item">
+      <h4>Logistic Regression</h4>
+      <p>Reliable on direct, explicit language — but struggles with sarcasm and
+        code‑mixed sentences that shift language mid‑post.</p>
+    </div>
+    <div class="observations__item">
+      <h4>XLM‑RoBERTa</h4>
+      <p>Picks up implicit polarization and cross‑lingual context that a bag‑of‑words
+        view of the text would miss entirely.</p>
+    </div>
+    <div class="observations__item">
+      <h4>Type classification</h4>
+      <p>High recall, lower precision across categories — the model over‑flags types,
+        which the rule‑based correction step then reins in.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIMITATIONS ============ -->
+<section class="section section--paper" id="limitations">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Known limitations</p>
+    <h2>Where to be skeptical of these numbers</h2>
+    <p class="section__note">Listed here deliberately, not buried in an appendix — an
+      accurate account of a small research project should include what it doesn't yet
+      get right.</p>
+  </div>
+
+  <div class="limits">
+    <div class="limits__item">
+      <span class="limits__tag">Sample size</span>
+      <p>Held‑out test sets are 68 rows (Subtask 1) and 52 label instances (Subtask 2)
+        spread across 22 languages. Accuracy and F1 figures should be read as
+        directional, not as statistically robust per‑language estimates.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Precision / recall imbalance</span>
+      <p>Subtask 2 precision ranges 0.11–0.36 while recall ranges 0.58–1.00 — the
+        classifier over‑flags almost everything as polarized, which inflates recall
+        more than it demonstrates real discrimination between categories.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Preprocessing order</span>
+      <p>In the Subtask 2 notebook, <code>StandardScaler</code> is fit on the full
+        embedding matrix before the train/test split, leaking test‑set statistics into
+        training. The reported scores are likely mildly optimistic as a result.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Threshold drift</span>
+      <p>The "optimal" Subtask 1 threshold differs across artifacts — 0.443 computed in
+        the notebook, 0.52 hardcoded later in the inference cell, 0.63 quoted in the
+        written report. This page reports 0.63, matching the final write‑up.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DEMO ============ -->
+<section class="section" id="demo">
+  <div class="section__head">
+    <p class="eyebrow">Try it</p>
+    <h2>An illustrative walk through the pipeline</h2>
+  </div>
+
+  <div class="demo__disclaimer">
+    <span class="demo__disclaimer-tag">Not the trained model</span>
+    <p>This demo runs a small multilingual <strong>keyword heuristic</strong> in your
+      browser — no model download, no XLM‑RoBERTa, no pickled classifiers. It mimics the
+      pipeline's <em>shape</em> (score → threshold → type labels → correction) so you
+      can see the mechanics, but the actual scores below will not match the real system.
+      The trained models live only in the project notebook.</p>
+  </div>
+
+  <div class="demo">
+    <textarea id="demoInput" class="demo__input" rows="4"
+      placeholder="Type or paste a sentence in any language…">Some people believe leadership roles suit one gender better than another.</textarea>
+    <div class="demo__actions">
+      <button class="btn btn--solid" id="demoRun">Analyze text</button>
+      <button class="btn btn--ghost" id="demoClear">Clear</button>
+    </div>
+
+    <div class="demo__output" id="demoOutput">
+      <div class="demo__placeholder">Run a sentence to see the demo pipeline light up.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPLICATIONS ============ -->
+<section class="section section--ink" id="applications">
+  <div class="section__head section__head--light">
+    <p class="eyebrow eyebrow--light">Why it matters</p>
+    <h2>From detection to real‑world use</h2>
+  </div>
+
+  <div class="apps">
+    <div class="apps__item">
+      <h4>Early‑warning systems</h4>
+      <p>Flag emerging community conflict before it escalates offline.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Safer moderation</h4>
+      <p>Give platform moderators a multilingual first pass, not a monolingual blind spot.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Discourse monitoring</h4>
+      <p>Track political and media narratives as they shift across languages and regions.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Computational social science</h4>
+      <p>Give researchers a reusable, labeled benchmark for cross‑cultural polarization study.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONCLUSION / TEAM ============ -->
+<footer class="footer section--paper">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Conclusion</p>
+    <h2>A complete, interpretable two‑stage pipeline</h2>
+    <p class="section__note section__note--lede">Subtask 1 identifies whether text is
+      polarizing; Subtask 2 categorizes the polarizing text that remains. Together they
+      form a pipeline that is both accurate enough for real triage and transparent
+      enough to audit.</p>
+  </div>
+
+  <div class="outcomes">
+    <div class="outcomes__item">
+      <span class="outcomes__num">01</span>
+      <h4>Accurate detection</h4>
+      <p>Subtask 1 identifies polarizing text using an optimized threshold, balancing
+        precision against recall rather than defaulting to a flat 0.5 cutoff.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">02</span>
+      <h4>Category classification</h4>
+      <p>Subtask 2 assigns one or more polarization types through a dedicated bank of
+        binary classifiers, one per category.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">03</span>
+      <h4>Transformer embeddings</h4>
+      <p>Dense BERT‑family sentence representations capture subtle contextual cues that
+        sparse, keyword‑based features would miss.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">04</span>
+      <h4>Multi‑label capability</h4>
+      <p>A single post can carry more than one polarization type at once, and the
+        pipeline reflects that instead of forcing one label.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">05</span>
+      <h4>Threshold tuning</h4>
+      <p>Per‑label precision–recall sweeps and rule‑based correction reduce false
+        positives and improve reliability over a fixed cutoff.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">06</span>
+      <h4>Practical application</h4>
+      <p>The final pipeline is suitable for content moderation, sentiment analysis, and
+        social‑media monitoring at global scale.</p>
+    </div>
+  </div>
+
+  <p class="footer__foot">Bridging Divides · Multilingual Online Polarization Detection</p>
+</footer>
+
+<script>
+/* ============================================================
+   Bridging Divides — interactivity
+   ============================================================ */
+
+/* ---------- 1. Hero ticker ---------- */
+/* Illustrative sample lines (safe, non-offensive) spanning several of the
+   dataset's 22 languages, styled after the sample outputs shown in the
+   project report. Not raw dataset rows. */
+const tickerSamples = [
+  { text: "今天的天气很温和，适合散步。", lang: "zh", polarized: false },
+  { text: "ఈరోజు హైదరాబాద్‌లో వర్షం పడే అవకాశం ఉంది", lang: "te", polarized: false },
+  { text: "Мужчины лучше подходят для лидерских должностей, а женщины слишком эмоциональны.", lang: "ru", polarized: true },
+  { text: "Представители любого гендера способны успешно работать в любой сфере.", lang: "ru", polarized: false },
+  { text: "Toutes les opinions politiques méritent d'être écoutées calmement.", lang: "fr", polarized: false },
+  { text: "किसी भी धर्म के लोग समान सम्मान के हक़दार हैं।", lang: "hi", polarized: false },
+  { text: "Only one political party truly cares about this country.", lang: "en", polarized: true },
+  { text: "La cucina di ogni regione racconta una storia diversa.", lang: "it", polarized: false },
+  { text: "Menschen aller Herkunft haben hier die gleichen Rechte verdient.", lang: "de", polarized: false },
+  { text: "این گروه هیچ‌گاه حق نداشت اینجا زندگی کند.", lang: "fa", polarized: true },
+  { text: "কারো ধর্ম নিয়ে বিচার করা উচিত নয়।", lang: "bn", polarized: false },
+  { text: "Herkes fikrini özgürce paylaşabilmeli.", lang: "tr", polarized: false }
+];
+
+function buildTicker(){
+  const track = document.getElementById('tickerTrack');
+  const seq = [...tickerSamples, ...tickerSamples]; // duplicate for seamless loop
+  track.innerHTML = seq.map(s => `
+    <span class="tick">
+      <span class="tick__dot ${s.polarized ? 'tick__dot--pos' : 'tick__dot--neg'}"></span>
+      <span class="tick__lang">${s.lang}</span>
+      <span>${s.text}</span>
+    </span>
+  `).join('');
+}
+
+/* ---------- 2. Language chips ---------- */
+const languages = ["Amharic","Arabic","Bengali","Burmese","Chinese","English","German",
+  "Hausa","Hindi","Italian","Khmer","Nepali","Odia","Persian","Polish","Punjabi",
+  "Russian","Spanish","Swahili","Telugu","Turkish","Urdu"];
+
+function buildLangChips(){
+  const wrap = document.getElementById('langChips');
+  wrap.innerHTML = languages.map(l => `<span class="lang-chip">${l}</span>`).join('');
+}
+
+/* ---------- 3. Result charts ---------- */
+function buildCharts(){
+  if (typeof Chart === 'undefined'){
+    console.warn('[bridging-divides] Chart.js did not load — skipping charts.');
+    document.querySelectorAll('#chartSubtask1, #chartSubtask2, #chartLabelDist').forEach(c => {
+      c.replaceWith(Object.assign(document.createElement('p'), {
+        textContent: 'Chart unavailable offline — figures are listed in the surrounding text.',
+        style: 'font-family:var(--font-mono); font-size:13px; color:var(--text-muted-dark);'
+      }));
+    });
+    return;
+  }
+  const inkText = '#16232A';
+  const gridColor = 'rgba(22,35,42,0.08)';
+
+  new Chart(document.getElementById('chartSubtask1'), {
+    type: 'bar',
+    data: {
+      labels: ['Not polarizing (0)', 'Polarizing (1)'],
+      datasets: [
+        { label: 'Precision', data: [0.68, 0.81], backgroundColor: '#4FB0A5' },
+        { label: 'Recall',    data: [0.81, 0.68], backgroundColor: '#D9A441' },
+        { label: 'F1-score',  data: [0.74, 0.74], backgroundColor: '#E4572E' }
+      ]
+    },
+    options: {
+      responsive:true,
+      scales:{
+        y:{ beginAtZero:true, max:1, ticks:{ color:inkText }, grid:{ color:gridColor } },
+        x:{ ticks:{ color:inkText }, grid:{ display:false } }
+      },
+      plugins:{ legend:{ labels:{ color:inkText, font:{ family:"'IBM Plex Sans'" } } } }
+    }
+  });
+
+  new Chart(document.getElementById('chartSubtask2'), {
+    type: 'bar',
+    data: {
+      labels: ['Political','Racial/ethnic','Religious','Gender/sexual','Other'],
+      datasets: [
+        { label:'Precision', data:[0.29,0.20,0.36,0.14,0.11], backgroundColor:'#4FB0A5' },
+        { label:'Recall',    data:[0.65,0.58,0.86,0.67,1.00], backgroundColor:'#D9A441' },
+        { label:'F1-score',  data:[0.40,0.30,0.51,0.24,0.20], backgroundColor:'#E4572E' }
+      ]
+    },
+    options:{
+      responsive:true,
+      scales:{
+        y:{ beginAtZero:true, max:1, ticks:{ color:inkText }, grid:{ color:gridColor } },
+        x:{ ticks:{ color:inkText, font:{ size:11 } }, grid:{ display:false } }
+      },
+      plugins:{ legend:{ labels:{ color:inkText, font:{ family:"'IBM Plex Sans'" } } } }
+    }
+  });
+
+  /* Real support counts from the classification reports — the held-out
+     test split, not the full training set (that breakdown wasn't
+     produced by the notebook). Shown to make the class imbalance
+     visible rather than only implied by the F1 scores. */
+  new Chart(document.getElementById('chartLabelDist'), {
+    type: 'bar',
+    data: {
+      labels: ['Not polarizing','Polarizing','Political','Racial/ethnic','Religious','Gender/sexual','Other'],
+      datasets: [{
+        label: 'Test-split examples',
+        data: [31, 37, 17, 12, 14, 6, 3],
+        backgroundColor: ['#4FB0A5','#E4572E','#D9A441','#D9A441','#D9A441','#D9A441','#D9A441']
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        y:{ beginAtZero:true, ticks:{ color:'#DCE4E6', stepSize:5 }, grid:{ color:'rgba(255,255,255,0.08)' } },
+        x:{ ticks:{ color:'#DCE4E6', font:{ size:11 } }, grid:{ display:false } }
+      }
+    }
+  });
+}
+
+/* ---------- 4. Illustrative demo ---------- */
+/* Lightweight, transparent keyword heuristic — NOT the trained model.
+   Mirrors the *shape* of the pipeline (score -> threshold -> type labels
+   -> rule-based correction) described in the report, using small
+   multilingual keyword lists instead of transformer embeddings. */
+const keywordBank = {
+  political: ["government","election","party","president","vote","politic","policy",
+    "left-wing","right-wing","democrat","republican","government","governo","gouvernement",
+    "sarkar","सरकार","hükümet","دولت","политик"],
+  religious: ["religion","god","islam","muslim","christian","hindu","church","temple","mosque",
+    "faith","دين","धर्म","din","religione","glauben"],
+  "racial/ethnic": ["race","ethnic","immigrant","foreigner","nation","tribe","migrant",
+    "आप्रवासी","مهاجر","göçmen","razza"],
+  "gender/sexual": ["gender","women","men","woman","man","feminis","gay","lesbian","trans",
+    "फेमिनिस्ट","kadın","erkek","гендер","женщин","мужчин"],
+  other: ["hate","stupid","idiot","worthless","disgusting","dumb"]
+};
+
+const heat = ["never","always","only one","true patriots","real men","real women",
+  "don't belong","don't deserve","should leave","are the problem","destroying",
+  "лучше","хуже","всегда","никогда","real","fake","enemy","traitor"];
+
+function analyzeText(raw){
+  const text = raw.toLowerCase();
+  let score = 0.12; // baseline
+  const hitTypes = {};
+
+  Object.entries(keywordBank).forEach(([type, words]) => {
+    words.forEach(w => {
+      if (text.includes(w.toLowerCase())) {
+        score += 0.14;
+        hitTypes[type] = (hitTypes[type]||0) + 1;
+      }
+    });
+  });
+
+  heat.forEach(w => { if (text.includes(w)) score += 0.1; });
+
+  // length-based nudge: short exclamatory bursts read a touch more charged
+  if (/[!?]{2,}/.test(raw)) score += 0.05;
+
+  score = Math.min(0.97, score);
+
+  const threshold = 0.44; // mirrors Subtask 1's tuned cutoff, scaled for this demo
+  const isPolarized = score >= threshold;
+
+  let types = {};
+  if (isPolarized){
+    Object.keys(keywordBank).forEach(t => { types[t] = hitTypes[t] ? 1 : 0; });
+    // no keyword type fired but text is polarized -> fall back to "other"
+    if (!Object.values(types).some(v => v)) types.other = 1;
+    // rule-based correction, mirroring the notebook's correct_polarization_types()
+    if (types["gender/sexual"] === 1){ types.political = 0; types.other = 0; }
+    if (types.religious === 1 && types.political === 1){ types.political = 0; }
+    if (types["racial/ethnic"] === 1 && types.other === 1){ types.other = 0; }
+  }
+
+  return { score, isPolarized, types };
+}
+
+function renderVerdict(result){
+  const out = document.getElementById('demoOutput');
+  const pct = Math.round(result.score * 100);
+
+  let typesHTML = '';
+  if (result.isPolarized){
+    typesHTML = `
+      <div class="demo__stagelabel">Stage 5 · Type classification + rule-based correction</div>
+      <div class="demo__types">
+        ${Object.entries(result.types).map(([t,v]) => `
+          <span class="type-chip ${v ? 'type-chip--on' : ''}">${t}${v ? ' ✓' : ''}</span>
+        `).join('')}
+      </div>`;
+  }
+
+  out.innerHTML = `
+    <div class="verdict">
+      <div class="verdict__head">
+        <span class="verdict__badge ${result.isPolarized ? 'verdict__badge--pos' : 'verdict__badge--neg'}">
+          ${result.isPolarized ? 'Polarized' : 'Not polarized'}
+        </span>
+        <span class="verdict__prob">polarization score · ${result.score.toFixed(2)}</span>
+      </div>
+      <div class="demo__stagelabel">Stage 4 · Threshold calibration (demo cutoff 0.44)</div>
+      <div class="meter"><div class="meter__fill" style="width:${pct}%; background:${result.isPolarized ? 'var(--coral)' : 'var(--teal)'}"></div></div>
+      ${typesHTML}
+    </div>
+  `;
+}
+
+function initDemo(){
+  const input = document.getElementById('demoInput');
+  const runBtn = document.getElementById('demoRun');
+  const clearBtn = document.getElementById('demoClear');
+
+  runBtn.addEventListener('click', () => {
+    const text = input.value.trim();
+    if (!text) return;
+    renderVerdict(analyzeText(text));
+  });
+
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    document.getElementById('demoOutput').innerHTML =
+      '<div class="demo__placeholder">Run a sentence to see the demo pipeline light up.</div>';
+    input.focus();
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runBtn.click();
+  });
+}
+
+/* ---------- init ---------- */
+/* Each piece is wrapped separately so a failure in one (e.g. the Chart.js
+   CDN being blocked) can never prevent the others — like the demo's
+   click handler — from being set up. */
+function safeInit(name, fn){
+  try { fn(); }
+  catch (err){ console.error(`[bridging-divides] ${name} failed:`, err); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  safeInit('demo', initDemo);
+  safeInit('ticker', buildTicker);
+  safeInit('language chips', buildLangChips);
+  safeInit('charts', buildCharts);
+});
+
+</script>
+</body>
+</html>

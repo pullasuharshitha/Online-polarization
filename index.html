@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bridging Divides — Multilingual Online Polarization Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,450;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="grain"></div>
+
+<!-- ============ NAV ============ -->
+<nav class="nav">
+  <div class="nav__mark">BD</div>
+  <div class="nav__links">
+    <a href="#pipeline">Pipeline</a>
+    <a href="#dataset">Dataset</a>
+    <a href="#results">Results</a>
+    <a href="#limitations">Limitations</a>
+    <a href="#demo">Demo</a>
+    <a href="#applications">Applications</a>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="hero__inner">
+    <p class="eyebrow">Multilingual NLP · Content Moderation Research</p>
+    <h1 class="hero__title">Bridging<br>Divides</h1>
+    <p class="hero__sub">A multilingual machine‑learning framework that listens across
+      22&nbsp;languages to detect where online discourse turns polarized — and why.</p>
+
+    <div class="hero__cta">
+      <a href="#results" class="btn btn--solid">See the results</a>
+      <a href="#demo" class="btn btn--ghost">Try the demo</a>
+    </div>
+
+    <div class="hero__meta">
+      <div><span>Dataset</span>338 annotated posts</div>
+      <div><span>Languages</span>22</div>
+      <div><span>Subtasks</span>Detection + type classification</div>
+    </div>
+  </div>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker__track" id="tickerTrack"></div>
+  </div>
+</header>
+
+<!-- ============ ABSTRACT ============ -->
+<section class="section section--paper" id="about">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Abstract</p>
+    <h2>When conversation hardens into conflict</h2>
+  </div>
+  <div class="about__grid">
+    <p class="lede">Online spaces have become the default stage for public debate — and
+      that same openness accelerates hostile division between political, ideological,
+      cultural, and identity groups. Left unchecked, polarized discourse feeds
+      misinformation, hate speech, and the erosion of civic dialogue.</p>
+    <p>This project builds a two‑stage detection pipeline: first deciding
+      <strong>whether</strong> a piece of text is polarizing, then — for the text that is —
+      classifying <strong>what kind</strong> of polarization it carries: political,
+      religious, racial/ethnic, gender/sexual, or other. Every sentence is converted into
+      a dense sentence‑level representation by a transformer encoder before a calibrated
+      classifier makes the call, so the system reasons in meaning rather than in matched
+      keywords.</p>
+  </div>
+</section>
+
+<!-- ============ PIPELINE ============ -->
+<section class="section" id="pipeline">
+  <div class="section__head">
+    <p class="eyebrow">The pipeline</p>
+    <h2>Text in, verdict out — five stages</h2>
+  </div>
+
+  <ol class="pipeline">
+    <li class="pipeline__step">
+      <span class="pipeline__num">01</span>
+      <h3>Load &amp; validate</h3>
+      <p>Trial_Data.csv is read and checked for the required columns —
+        <code>text</code>, <code>polarization</code>, and the five type labels — before
+        anything is trained.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">02</span>
+      <h3>Encode with a transformer</h3>
+      <p>Each sentence passes through a sentence-transformer encoder
+        (XLM‑RoBERTa‑base or MiniLM‑L6‑v2, depending on the run). The implementation
+        <strong>mean‑pools token embeddings</strong> into one sentence vector — 768‑d
+        for XLM‑R‑base, 384‑d for MiniLM — rather than extracting a discrete
+        <code>[CLS]</code> token as an earlier draft of the write‑up described.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">03</span>
+      <h3>Classify</h3>
+      <p>Subtask&nbsp;1 fits a Logistic Regression head directly on the embeddings.
+        Subtask&nbsp;2 standardizes the embedding space first, then trains a
+        One‑vs‑Rest Logistic Regression bank — one binary classifier per polarization
+        type — for true multi‑label output.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">04</span>
+      <h3>Calibrate thresholds</h3>
+      <p>Rather than a flat 0.5 cutoff, precision–recall curves are swept per label to
+        find a threshold balancing recall against false alarms — 0.63 for Subtask&nbsp;1
+        in the reported run. This value shifted across tuning iterations; see
+        <a href="#limitations">limitations</a> below.</p>
+    </li>
+    <li class="pipeline__step">
+      <span class="pipeline__num">05</span>
+      <h3>Correct &amp; serve</h3>
+      <p>Models, scaler, and thresholds are pickled. At inference, rule‑based
+        corrections resolve label conflicts (e.g. gender/sexual suppressing spurious
+        "political" or "other" flags) before the final labels ship.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ DATASET ============ -->
+<section class="section section--ink" id="dataset">
+  <div class="section__head section__head--light">
+    <p class="eyebrow eyebrow--light">The dataset</p>
+    <h2>One conversation, 22&nbsp;languages</h2>
+  </div>
+
+  <div class="dataset__grid">
+    <div class="dataset__stat">
+      <span class="stat__num">338</span>
+      <span class="stat__label">annotated social posts</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">22</span>
+      <span class="stat__label">languages &amp; scripts covered</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">5</span>
+      <span class="stat__label">polarization types tracked</span>
+    </div>
+    <div class="dataset__stat">
+      <span class="stat__num">384 / 768‑d</span>
+      <span class="stat__label">mean‑pooled embedding (MiniLM / XLM‑R)</span>
+    </div>
+  </div>
+
+  <div class="langs" id="langChips"></div>
+  <p class="dataset__note">Labels: <code>0</code> = not polarizing, <code>1</code> = polarizing,
+    plus binary flags for <code>political</code>, <code>religious</code>,
+    <code>racial/ethnic</code>, <code>gender/sexual</code>, and <code>other</code>.</p>
+
+  <div class="dataset__dist">
+    <h3>Label distribution <span>(held‑out test split)</span></h3>
+    <p class="dataset__distnote">The type labels are heavily imbalanced — <code>other</code>
+      has only 3 positive examples in the entire test split, which is the main reason its
+      precision score is unstable. Worth reading alongside the results below rather than
+      the accuracy figures alone.</p>
+    <canvas id="chartLabelDist" height="140"></canvas>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="section section--paper" id="results">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Experimental results</p>
+    <h2>Where the model is confident — and where it isn't</h2>
+  </div>
+
+  <div class="results__row">
+    <div class="results__card">
+      <h3>Subtask 1 — Polarization detection</h3>
+      <p class="results__caption">Binary classifier, held‑out test split (n = 68)</p>
+      <canvas id="chartSubtask1" height="220"></canvas>
+      <div class="results__figs">
+        <div><span>0.7353</span>Accuracy</div>
+        <div><span>0.7353</span>Macro F1</div>
+        <div><span>0.63</span>Tuned threshold</div>
+      </div>
+    </div>
+
+    <div class="results__card">
+      <h3>Subtask 2 — Polarization type</h3>
+      <p class="results__caption">One‑vs‑Rest multi‑label classifier (n = 52)</p>
+      <canvas id="chartSubtask2" height="220"></canvas>
+      <div class="results__figs">
+        <div><span>0.3288</span>Macro F1</div>
+        <div><span>0.3474</span>Micro F1</div>
+        <div><span>5</span>Label classes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="observations">
+    <div class="observations__item">
+      <h4>Logistic Regression</h4>
+      <p>Reliable on direct, explicit language — but struggles with sarcasm and
+        code‑mixed sentences that shift language mid‑post.</p>
+    </div>
+    <div class="observations__item">
+      <h4>XLM‑RoBERTa</h4>
+      <p>Picks up implicit polarization and cross‑lingual context that a bag‑of‑words
+        view of the text would miss entirely.</p>
+    </div>
+    <div class="observations__item">
+      <h4>Type classification</h4>
+      <p>High recall, lower precision across categories — the model over‑flags types,
+        which the rule‑based correction step then reins in.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIMITATIONS ============ -->
+<section class="section section--paper" id="limitations">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Known limitations</p>
+    <h2>Where to be skeptical of these numbers</h2>
+    <p class="section__note">Listed here deliberately, not buried in an appendix — an
+      accurate account of a small research project should include what it doesn't yet
+      get right.</p>
+  </div>
+
+  <div class="limits">
+    <div class="limits__item">
+      <span class="limits__tag">Sample size</span>
+      <p>Held‑out test sets are 68 rows (Subtask 1) and 52 label instances (Subtask 2)
+        spread across 22 languages. Accuracy and F1 figures should be read as
+        directional, not as statistically robust per‑language estimates.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Precision / recall imbalance</span>
+      <p>Subtask 2 precision ranges 0.11–0.36 while recall ranges 0.58–1.00 — the
+        classifier over‑flags almost everything as polarized, which inflates recall
+        more than it demonstrates real discrimination between categories.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Preprocessing order</span>
+      <p>In the Subtask 2 notebook, <code>StandardScaler</code> is fit on the full
+        embedding matrix before the train/test split, leaking test‑set statistics into
+        training. The reported scores are likely mildly optimistic as a result.</p>
+    </div>
+    <div class="limits__item">
+      <span class="limits__tag">Threshold drift</span>
+      <p>The "optimal" Subtask 1 threshold differs across artifacts — 0.443 computed in
+        the notebook, 0.52 hardcoded later in the inference cell, 0.63 quoted in the
+        written report. This page reports 0.63, matching the final write‑up.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DEMO ============ -->
+<section class="section" id="demo">
+  <div class="section__head">
+    <p class="eyebrow">Try it</p>
+    <h2>An illustrative walk through the pipeline</h2>
+  </div>
+
+  <div class="demo__disclaimer">
+    <span class="demo__disclaimer-tag">Not the trained model</span>
+    <p>This demo runs a small multilingual <strong>keyword heuristic</strong> in your
+      browser — no model download, no XLM‑RoBERTa, no pickled classifiers. It mimics the
+      pipeline's <em>shape</em> (score → threshold → type labels → correction) so you
+      can see the mechanics, but the actual scores below will not match the real system.
+      The trained models live only in the project notebook.</p>
+  </div>
+
+  <div class="demo">
+    <textarea id="demoInput" class="demo__input" rows="4"
+      placeholder="Type or paste a sentence in any language…">Some people believe leadership roles suit one gender better than another.</textarea>
+    <div class="demo__actions">
+      <button class="btn btn--solid" id="demoRun">Analyze text</button>
+      <button class="btn btn--ghost" id="demoClear">Clear</button>
+    </div>
+
+    <div class="demo__output" id="demoOutput">
+      <div class="demo__placeholder">Run a sentence to see the demo pipeline light up.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPLICATIONS ============ -->
+<section class="section section--ink" id="applications">
+  <div class="section__head section__head--light">
+    <p class="eyebrow eyebrow--light">Why it matters</p>
+    <h2>From detection to real‑world use</h2>
+  </div>
+
+  <div class="apps">
+    <div class="apps__item">
+      <h4>Early‑warning systems</h4>
+      <p>Flag emerging community conflict before it escalates offline.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Safer moderation</h4>
+      <p>Give platform moderators a multilingual first pass, not a monolingual blind spot.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Discourse monitoring</h4>
+      <p>Track political and media narratives as they shift across languages and regions.</p>
+    </div>
+    <div class="apps__item">
+      <h4>Computational social science</h4>
+      <p>Give researchers a reusable, labeled benchmark for cross‑cultural polarization study.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONCLUSION / TEAM ============ -->
+<footer class="footer section--paper">
+  <div class="section__head">
+    <p class="eyebrow eyebrow--dark">Conclusion</p>
+    <h2>A complete, interpretable two‑stage pipeline</h2>
+    <p class="section__note section__note--lede">Subtask 1 identifies whether text is
+      polarizing; Subtask 2 categorizes the polarizing text that remains. Together they
+      form a pipeline that is both accurate enough for real triage and transparent
+      enough to audit.</p>
+  </div>
+
+  <div class="outcomes">
+    <div class="outcomes__item">
+      <span class="outcomes__num">01</span>
+      <h4>Accurate detection</h4>
+      <p>Subtask 1 identifies polarizing text using an optimized threshold, balancing
+        precision against recall rather than defaulting to a flat 0.5 cutoff.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">02</span>
+      <h4>Category classification</h4>
+      <p>Subtask 2 assigns one or more polarization types through a dedicated bank of
+        binary classifiers, one per category.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">03</span>
+      <h4>Transformer embeddings</h4>
+      <p>Dense BERT‑family sentence representations capture subtle contextual cues that
+        sparse, keyword‑based features would miss.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">04</span>
+      <h4>Multi‑label capability</h4>
+      <p>A single post can carry more than one polarization type at once, and the
+        pipeline reflects that instead of forcing one label.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">05</span>
+      <h4>Threshold tuning</h4>
+      <p>Per‑label precision–recall sweeps and rule‑based correction reduce false
+        positives and improve reliability over a fixed cutoff.</p>
+    </div>
+    <div class="outcomes__item">
+      <span class="outcomes__num">06</span>
+      <h4>Practical application</h4>
+      <p>The final pipeline is suitable for content moderation, sentiment analysis, and
+        social‑media monitoring at global scale.</p>
+    </div>
+  </div>
+
+  <p class="footer__foot">Bridging Divides · Multilingual Online Polarization Detection</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
